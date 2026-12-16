@@ -103,11 +103,11 @@ static int get_entity_noisemaker_type(int itemindex)
 
 public Action OnClientCommandKeyValues(int client, KeyValues kv)
 {
-	char command[64];
-	kv.GetSectionName(command, sizeof(command));
-
 	if (ggame != GAME_TF2)
 		return Plugin_Continue;
+
+	char command[64];
+	kv.GetSectionName(command, sizeof(command));
 
 	if (!icvar[CVAR_ENABLE] || !icvar[CVAR_NOISEMAKER_SPAM])
 		return Plugin_Continue;
