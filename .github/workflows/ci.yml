@@ -16,6 +16,7 @@ jobs:
   build:
     name: Build (SM ${{ matrix.sm-label }})
     runs-on: ubuntu-latest
+    continue-on-error: ${{ matrix.experimental || false }}
     strategy:
       fail-fast: false
       matrix:
@@ -26,6 +27,11 @@ jobs:
           # not the latest 1.13 snapshot. setup-sp names it "1.13.7427".
           - sm-version: "1.13.7427"
             sm-label: "1.13"
+          # Newest SourceMod snapshot, whatever the branch: shows what breaks before
+          # our servers update. Not blocking: a failure here keeps the run green.
+          - sm-version: "*"
+            sm-label: "latest"
+            experimental: true
     steps:
       - uses: actions/checkout@v7
 
@@ -56,70 +62,10 @@ jobs:
           name: package-sm${{ matrix.sm-label }}
           path: /tmp/package
 
-  tag:
-    name: Tag
-    needs: build
-    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Delete existing "latest" release and tag
-        run: |
-          set -euo pipefail
-          gh release delete latest --cleanup-tag --yes || true
-          # The tag may exist without a release, so delete it explicitly
-          git push origin :refs/tags/latest || true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - uses: rickstaa/action-create-tag@v1
-        with:
-          tag: latest
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-
   release:
     name: Release
-    needs: [build, tag]
-    if: |
-      always() &&
-      needs.build.result == 'success' &&
-      (needs.tag.result == 'success' || needs.tag.result == 'skipped') &&
-      (startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download artifacts
-        uses: actions/download-artifact@v8
-        with:
-          pattern: package-sm*
-          path: artifacts
-
-      - name: Versioning
-        run: |
-          set -euo pipefail
-          version="latest"
-          if [[ "${{ github.ref_type }}" == "tag" ]]; then
-            version="${GITHUB_REF_NAME}"
-          fi
-          echo "RELEASE_VERSION=$version" >> "$GITHUB_ENV"
-
-      # One archive per SourceMod version:
-      # <repo>-<version>-sm1.12.tar.gz and <repo>-<version>-sm1.13.tar.gz
-      - name: Package
-        run: |
-          set -euo pipefail
-          for dir in artifacts/package-sm*/; do
-            label="$(basename "$dir")"
-            label="${label#package-}"
-            tar -czf "${{ github.event.repository.name }}-${{ env.RELEASE_VERSION }}-${label}.tar.gz" -C "$dir" .
-          done
-          ls -l *.tar.gz
-
-      - name: Release
-        uses: svenstaro/upload-release-action@v2
-        with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: "*.tar.gz"
-          tag: ${{ env.RELEASE_VERSION }}
-          file_glob: true
-          overwrite: true
+    needs: build
+    permissions:
+      contents: write
+      actions: read
+    uses: srcdslab/ci-workflows/.github/workflows/shared_release_plugin.yml@v1
