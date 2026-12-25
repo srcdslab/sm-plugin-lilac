@@ -1,3 +1,6 @@
+1.7.24
+- CI: Dependabot PRs are squashed by the shared `srcdslab/ci-workflows` workflow once CI is green (GitHub blocks the old `pull_request_target` workflow since 2026-12-02).
+
 1.7.23
 - CI: releases go through the shared `srcdslab/ci-workflows` release workflow (the old tag job could leave the `latest` release missing or broken), and the plugin is also built with the newest SourceMod snapshot.
 
