@@ -1,25 +1,17 @@
 name: Dependabot auto-merge
 
+# Squashes a Dependabot PR once CI is green.
 on:
-  pull_request_target:
-    branches:
-      - master
-      - main
-    types:
-      - opened
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
 
-permissions:
-  pull-requests: write
-  contents: write
+permissions: {}
 
 jobs:
-  enableAutoMerge:
-    runs-on: ubuntu-latest
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
-    steps:
-      - name: Enable auto-merge for Dependabot PRs
-        run: gh pr merge --auto --merge "$PR_URL"
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
+  merge:
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    uses: srcdslab/ci-workflows/.github/workflows/shared_dependabot_merge.yml@v1
